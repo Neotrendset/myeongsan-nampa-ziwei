@@ -50,6 +50,7 @@ export interface EnrichedStar {
   decadalMutagen?: string;
   yearlyMutagen?: string;
   monthlyMutagen?: string;
+  dailyMutagen?: string;
   score: number;
 }
 
@@ -61,6 +62,7 @@ export interface PalaceAnalysis {
   decadalName: PalaceName;
   yearlyName: PalaceName;
   monthlyName: PalaceName;
+  dailyName: PalaceName;
   isBodyPalace: boolean;
   isInnerPalace: boolean;
   decadalRange: [number, number];
@@ -68,7 +70,7 @@ export interface PalaceAnalysis {
   suiqianName: string;
   changsheng12: string;
   stars: EnrichedStar[];
-  flowStars: { name: string; scope: 'decadal' | 'yearly' | 'monthly'; type: string }[];
+  flowStars: { name: string; scope: 'decadal' | 'yearly' | 'monthly' | 'daily'; type: string }[];
   originScore: number;
   monthlyScore: number;
   sanFangScore: number;
@@ -79,6 +81,7 @@ export interface PalaceAnalysis {
     decadal: string[];
     yearly: string[];
     monthly: string[];
+    daily: string[];
   };
   companionAlerts: string[];
   palace73CrossMeanings: { source: string; meaning: string }[];
@@ -97,6 +100,7 @@ export interface ZiWeiChartResult {
   decadalInfo: { range: [number, number]; stem: string; branch: string };
   yearlyInfo: { stem: string; branch: string };
   monthlyInfo: { stem: string; branch: string };
+  dailyInfo: { stem: string; branch: string };
   palaces: PalaceAnalysis[]; // 12 palaces indexed 0..11 (인~축)
   mingPalaceIndex: number;
   bodyPalaceIndex: number;
@@ -260,6 +264,7 @@ export function computeZiWeiChart(input: ChartInput, settings: DosaphoneSettings
     const decadalRange = (astrolabe.palaces[decIdx]?.decadal.range as [number, number]) ?? (p.decadal.range as [number, number]);
     const yearlyName = normalizePalaceName(yearlyPalaceNamesRaw[idx]);
     const monthlyName = normalizePalaceName(monthlyPalaceNamesRaw[idx]);
+    const dailyName = normalizePalaceName(horoscope.daily.palaceNames[idx]);
 
     // Collect stars in this palace (strip iztro's 화성/영성 and re-insert according to settings #5/#6)
     const filteredMinor: { name: string; type: 'minor'; mutagen?: string }[] = p.minorStars
@@ -295,11 +300,13 @@ export function computeZiWeiChart(input: ChartInput, settings: DosaphoneSettings
       const decMut = getMutagenLabelForStar(s.name, effectiveDecadalMutagen);
       const yearMut = getMutagenLabelForStar(s.name, horoscope.yearly.mutagen);
       const monthMut = getMutagenLabelForStar(s.name, horoscope.monthly.mutagen);
+      const dayMut = getMutagenLabelForStar(s.name, horoscope.daily.mutagen);
 
       if (originMut) mutagenEvents.push({ scope: '원국', star: s.name, mutagen: originMut });
       if (decMut) mutagenEvents.push({ scope: '대한', star: s.name, mutagen: decMut });
       if (yearMut) mutagenEvents.push({ scope: '유년', star: s.name, mutagen: yearMut });
       if (monthMut) mutagenEvents.push({ scope: '유월', star: s.name, mutagen: monthMut });
+      if (dayMut) mutagenEvents.push({ scope: '유일', star: s.name, mutagen: dayMut });
 
       const baseScore =
         s.type === 'adjective' && lookupName === '천월_질병'
@@ -314,15 +321,17 @@ export function computeZiWeiChart(input: ChartInput, settings: DosaphoneSettings
         decadalMutagen: decMut,
         yearlyMutagen: yearMut,
         monthlyMutagen: monthMut,
+        dailyMutagen: dayMut,
         score: baseScore,
       };
     });
 
-    // Flow stars (유성) in this palace from decadal, yearly, monthly
-    const flowStars: { name: string; scope: 'decadal' | 'yearly' | 'monthly'; type: string }[] = [
+    // Flow stars (유성) in this palace from decadal, yearly, monthly, daily
+    const flowStars: { name: string; scope: 'decadal' | 'yearly' | 'monthly' | 'daily'; type: string }[] = [
       ...(horoscope.decadal.stars?.[idx] || []).map((st) => ({ name: st.name, scope: 'decadal' as const, type: st.type })),
       ...(horoscope.yearly.stars?.[idx] || []).map((st) => ({ name: st.name, scope: 'yearly' as const, type: st.type })),
       ...(horoscope.monthly.stars?.[idx] || []).map((st) => ({ name: st.name, scope: 'monthly' as const, type: st.type })),
+      ...(horoscope.daily.stars?.[idx] || []).map((st) => ({ name: st.name, scope: 'daily' as const, type: st.type })),
     ];
 
     const originScore = enrichedStars.reduce(
@@ -441,6 +450,16 @@ export function computeZiWeiChart(input: ChartInput, settings: DosaphoneSettings
         .map((f) => `이달 유성 ${f.name} 진입`),
     ];
 
+    const dailySummary: string[] = [
+      `${input.targetYear}년 ${input.targetMonth}월 ${input.targetDay}일(유일)의 '${dailyName}'이 원국 '${originName}' 자리에 겹칩니다.`,
+      ...enrichedStars
+        .filter((s) => s.dailyMutagen)
+        .map((s) => `유일 ${s.dailyMutagen}화(${s.name}) 발동 — 오늘의 세부 사건 촉발`),
+      ...flowStars
+        .filter((f) => f.scope === 'daily')
+        .map((f) => `오늘 유성 ${f.name} 진입`),
+    ];
+
     return {
       index: idx,
       branch,
@@ -449,6 +468,7 @@ export function computeZiWeiChart(input: ChartInput, settings: DosaphoneSettings
       decadalName,
       yearlyName,
       monthlyName,
+      dailyName,
       isBodyPalace: p.isBodyPalace,
       isInnerPalace: INNER_PALACES.includes(originName),
       decadalRange,
@@ -467,6 +487,7 @@ export function computeZiWeiChart(input: ChartInput, settings: DosaphoneSettings
         decadal: decadalSummary,
         yearly: yearlySummary,
         monthly: monthlySummary,
+        daily: dailySummary,
       },
       companionAlerts,
       palace73CrossMeanings,
@@ -521,6 +542,10 @@ export function computeZiWeiChart(input: ChartInput, settings: DosaphoneSettings
     monthlyInfo: {
       stem: horoscope.monthly.heavenlyStem,
       branch: horoscope.monthly.earthlyBranch,
+    },
+    dailyInfo: {
+      stem: horoscope.daily.heavenlyStem,
+      branch: horoscope.daily.earthlyBranch,
     },
     palaces,
     mingPalaceIndex,

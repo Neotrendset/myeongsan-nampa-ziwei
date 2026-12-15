@@ -1,18 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
-import { SlidersHorizontal, BookmarkPlus, Trash2, ChevronLeft, ChevronRight, ChevronDown, ChevronUp } from 'lucide-react';
+import {
+  SlidersHorizontal,
+  BookmarkPlus,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  ChevronUp,
+  FolderOpen,
+  FileText,
+} from 'lucide-react';
 import { DEFAULT_DOSAPHONE_SETTINGS, DosaphoneSettings } from './data/nampaData';
 import { GlossaryEntry, findGlossaryEntry } from './data/glossaryData';
 import { ChartInput, computeZiWeiChart } from './engine/ziweiEngine';
+import { SavedProfile } from './types/profile';
 import { ActiveLayer, PalaceGrid } from './components/PalaceGrid';
 import { DetailTab, PalaceDetailPanel } from './components/PalaceDetailPanel';
 import { DosaphoneModal } from './components/DosaphoneModal';
+import { ProfileManagerModal } from './components/ProfileManagerModal';
+import { ReportModal } from './components/ReportModal';
 import { TermLink } from './components/GlossaryView';
-
-interface SavedProfile {
-  id: string;
-  label: string;
-  input: ChartInput;
-}
 
 const STORAGE_PROFILES_KEY = 'nampa_ziwei_profiles_v1';
 const STORAGE_SETTINGS_KEY = 'nampa_ziwei_settings_v1';
@@ -61,6 +67,9 @@ export function App() {
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
   const [activeLayer, setActiveLayer] = useState<ActiveLayer>('all');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [profileManagerOpen, setProfileManagerOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
   const [mobileInputOpen, setMobileInputOpen] = useState(false);
   const [detailTab, setDetailTab] = useState<DetailTab>('timeline');
   const [previousTab, setPreviousTab] = useState<DetailTab | null>(null);
@@ -136,15 +145,20 @@ export function App() {
     setInput((prev) => ({ ...prev, targetYear: y, targetMonth: m }));
   };
 
+  const activeProfile = savedProfiles.find((p) => p.id === activeProfileId) ?? null;
+
   const handleSaveProfile = () => {
     const name = window.prompt('저장할 명반 이름을 입력하세요', `${input.year}.${input.month}.${input.day} (${input.gender === 'male' ? '남' : '여'})`);
     if (!name) return;
+    const id = `${Date.now()}`;
     const item: SavedProfile = {
-      id: `${Date.now()}`,
+      id,
       label: name.trim(),
       input: { ...input },
+      updatedAt: new Date().toISOString(),
     };
     setSavedProfiles((prev) => [item, ...prev]);
+    setActiveProfileId(id);
   };
 
   const handleCastNowForDivination = () => {
@@ -167,7 +181,7 @@ export function App() {
   return (
     <div className="min-h-screen bg-[#F7F5F0] text-[#1A1D24]">
       {/* Top Header & Input Bar */}
-      <header className="border-b border-[#E2DDD2] bg-white">
+      <header className="border-b border-[#E2DDD2] bg-white print:hidden">
         <div className="mx-auto max-w-[1440px] px-4 py-3.5 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -186,54 +200,40 @@ export function App() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {savedProfiles.length > 0 && (
-                <div className="flex items-center gap-1">
-                  <select
-                    aria-label="저장된 명반 불러오기"
-                    defaultValue=""
-                    onChange={(e) => {
-                      const found = savedProfiles.find((p) => p.id === e.target.value);
-                      if (found) setInput(found.input);
-                      e.target.value = '';
-                    }}
-                    className="rounded-lg border border-[#E2DDD2] bg-white px-2.5 py-1.5 text-xs text-[#1A1D24]"
-                  >
-                    <option value="" disabled>
-                      저장된 명반 ({savedProfiles.length})
-                    </option>
-                    {savedProfiles.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    title="저장된 명반 전체 삭제"
-                    onClick={() => {
-                      if (window.confirm('저장된 명반을 모두 삭제할까요?')) setSavedProfiles([]);
-                    }}
-                    className="rounded-lg border border-[#E2DDD2] p-1.5 text-[#5A606D] hover:bg-[#F7F5F0]"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              )}
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={() => setProfileManagerOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2DDD2] bg-white px-2.5 sm:px-3 py-1.5 text-xs font-medium text-[#1A1D24] hover:bg-[#F7F5F0]"
+              >
+                <FolderOpen className="h-3.5 w-3.5 text-[#2B4570]" />
+                내담자 ({savedProfiles.length})
+              </button>
 
               <button
                 type="button"
                 onClick={handleSaveProfile}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2DDD2] bg-white px-3 py-1.5 text-xs font-medium text-[#1A1D24] hover:bg-[#F7F5F0]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2DDD2] bg-white px-2.5 sm:px-3 py-1.5 text-xs font-medium text-[#1A1D24] hover:bg-[#F7F5F0]"
               >
                 <BookmarkPlus className="h-3.5 w-3.5 text-[#2B4570]" />
                 명반 저장
               </button>
 
+              {chart && (
+                <button
+                  type="button"
+                  onClick={() => setReportOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#246A56]/30 bg-[#246A56]/5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[#246A56] hover:bg-[#246A56]/10"
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  리포트
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => setSettingsOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#2B4570]/30 bg-[#2B4570]/5 px-3 py-1.5 text-xs font-semibold text-[#2B4570] hover:bg-[#2B4570]/10"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#2B4570]/30 bg-[#2B4570]/5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[#2B4570] hover:bg-[#2B4570]/10"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 설정
@@ -416,10 +416,10 @@ export function App() {
             {/* Divider */}
             <div className="hidden sm:block h-8 w-px bg-[#E2DDD2] mx-1" />
 
-            {/* Target Year / Month */}
+            {/* Target Year / Month / Day */}
             <div className="flex items-end gap-1.5">
               <div>
-                <label className="block text-[11px] font-medium text-[#B83A2D] mb-1">운세 조회 연·월</label>
+                <label className="block text-[11px] font-medium text-[#B83A2D] mb-1">운세 조회 연·월·일</label>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
@@ -445,7 +445,18 @@ export function App() {
                     onChange={(e) =>
                       setInput((p) => ({ ...p, targetMonth: Math.min(12, Math.max(1, Number(e.target.value) || 1)) }))
                     }
-                    className="w-14 rounded-lg border border-[#E2DDD2] bg-white px-2 py-1.5 text-xs tabular-nums"
+                    className="w-12 rounded-lg border border-[#E2DDD2] bg-white px-2 py-1.5 text-xs tabular-nums"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    max={31}
+                    value={input.targetDay}
+                    onChange={(e) =>
+                      setInput((p) => ({ ...p, targetDay: Math.min(31, Math.max(1, Number(e.target.value) || 1)) }))
+                    }
+                    className="w-12 rounded-lg border border-[#E2DDD2] bg-white px-2 py-1.5 text-xs tabular-nums"
+                    title="유일(일진) 조회 일"
                   />
                   <button
                     type="button"
@@ -463,7 +474,7 @@ export function App() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-[1440px] px-4 py-4 sm:px-6 space-y-4">
+      <main className="mx-auto max-w-[1440px] px-4 py-4 sm:px-6 space-y-4 print:hidden">
         {error && (
           <div className="rounded-xl border border-[#B83A2D]/40 bg-[#B83A2D]/10 px-4 py-3 text-sm font-medium text-[#B83A2D]">
             {error}
@@ -534,11 +545,14 @@ export function App() {
               <div className="lg:col-span-6">
                 <PalaceDetailPanel
                   chart={chart}
+                  inputA={input}
+                  savedProfiles={savedProfiles}
                   selectedIndex={selectedIndex}
                   onSelectPalace={setSelectedIndex}
                   settings={settings}
                   targetYear={input.targetYear}
                   targetMonth={input.targetMonth}
+                  targetDay={input.targetDay}
                   onCastNowForDivination={handleCastNowForDivination}
                   activeTab={detailTab}
                   onChangeTab={handleChangeTab}
@@ -560,6 +574,48 @@ export function App() {
         settings={settings}
         onChange={setSettings}
       />
+
+      <ProfileManagerModal
+        open={profileManagerOpen}
+        onClose={() => setProfileManagerOpen(false)}
+        profiles={savedProfiles}
+        onLoadProfile={(profile) => {
+          setInput(profile.input);
+          setActiveProfileId(profile.id);
+        }}
+        onUpdateMemo={(id, memo) => {
+          setSavedProfiles((prev) =>
+            prev.map((p) => (p.id === id ? { ...p, memo, updatedAt: new Date().toISOString() } : p))
+          );
+        }}
+        onDeleteProfile={(id) => {
+          setSavedProfiles((prev) => prev.filter((p) => p.id !== id));
+          if (activeProfileId === id) setActiveProfileId(null);
+        }}
+        onImportProfiles={(imported) => {
+          setSavedProfiles((prev) => {
+            const existingIds = new Set(prev.map((p) => p.id));
+            const merged = [...prev];
+            for (const item of imported) {
+              if (!existingIds.has(item.id)) merged.push(item);
+            }
+            return merged;
+          });
+        }}
+      />
+
+      {chart && (
+        <ReportModal
+          open={reportOpen}
+          onClose={() => setReportOpen(false)}
+          chart={chart}
+          targetYear={input.targetYear}
+          targetMonth={input.targetMonth}
+          targetDay={input.targetDay}
+          clientName={activeProfile?.label}
+          clientMemo={activeProfile?.memo}
+        />
+      )}
     </div>
   );
 }

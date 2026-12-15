@@ -19,11 +19,13 @@ import {
   getGuardianPrayerRank,
 } from '../data/nampaData';
 import { GlossaryEntry } from '../data/glossaryData';
-import { PalaceAnalysis, ZiWeiChartResult } from '../engine/ziweiEngine';
+import { ChartInput, PalaceAnalysis, ZiWeiChartResult } from '../engine/ziweiEngine';
+import { SavedProfile } from '../types/profile';
+import { CompatibilityView } from './CompatibilityView';
 import { GlossaryView, TermLink } from './GlossaryView';
-import { Sparkles, Layers, Grid3X3, Compass, Clock, HeartHandshake, BookOpen } from 'lucide-react';
+import { Sparkles, Layers, Grid3X3, Compass, Clock, HeartHandshake, BookOpen, Users } from 'lucide-react';
 
-export type DetailTab = 'timeline' | 'monthly_all' | 'palace73' | 'divination' | 'remedy' | 'glossary';
+export type DetailTab = 'timeline' | 'monthly_all' | 'palace73' | 'divination' | 'remedy' | 'compatibility' | 'glossary';
 
 export const DETAIL_TAB_LABELS: Record<DetailTab, string> = {
   timeline: '원국·대운·유년·유월',
@@ -31,16 +33,20 @@ export const DETAIL_TAB_LABELS: Record<DetailTab, string> = {
   palace73: '73궁 교차표',
   divination: '점복 모드',
   remedy: '개운·침구',
+  compatibility: '궁합·비교',
   glossary: '용어사전',
 };
 
 interface PalaceDetailPanelProps {
   chart: ZiWeiChartResult;
+  inputA: ChartInput;
+  savedProfiles: SavedProfile[];
   selectedIndex: number;
   onSelectPalace: (index: number) => void;
   settings: DosaphoneSettings;
   targetYear: number;
   targetMonth: number;
+  targetDay: number;
   onCastNowForDivination: () => void;
   activeTab: DetailTab;
   onChangeTab: (tab: DetailTab) => void;
@@ -53,11 +59,14 @@ interface PalaceDetailPanelProps {
 
 export const PalaceDetailPanel: React.FC<PalaceDetailPanelProps> = ({
   chart,
+  inputA,
+  savedProfiles,
   selectedIndex,
   onSelectPalace,
   settings,
   targetYear,
   targetMonth,
+  targetDay,
   onCastNowForDivination,
   activeTab,
   onChangeTab,
@@ -107,6 +116,12 @@ export const PalaceDetailPanel: React.FC<PalaceDetailPanelProps> = ({
           label="개운·침구"
         />
         <TabButton
+          active={activeTab === 'compatibility'}
+          onClick={() => onChangeTab('compatibility')}
+          icon={<Users className="h-3.5 w-3.5" />}
+          label="궁합·비교"
+        />
+        <TabButton
           active={activeTab === 'glossary'}
           onClick={() => onChangeTab('glossary')}
           icon={<BookOpen className="h-3.5 w-3.5" />}
@@ -122,6 +137,7 @@ export const PalaceDetailPanel: React.FC<PalaceDetailPanelProps> = ({
             settings={settings}
             targetYear={targetYear}
             targetMonth={targetMonth}
+            targetDay={targetDay}
             onOpenGlossary={onOpenGlossary}
           />
         )}
@@ -152,6 +168,15 @@ export const PalaceDetailPanel: React.FC<PalaceDetailPanelProps> = ({
         )}
 
         {activeTab === 'remedy' && <RemedyView palace={palace} chart={chart} />}
+
+        {activeTab === 'compatibility' && (
+          <CompatibilityView
+            chartA={chart}
+            inputA={inputA}
+            settings={settings}
+            savedProfiles={savedProfiles}
+          />
+        )}
 
         {activeTab === 'glossary' && (
           <GlossaryView
@@ -205,8 +230,9 @@ const TimelineView: React.FC<{
   settings: DosaphoneSettings;
   targetYear: number;
   targetMonth: number;
+  targetDay: number;
   onOpenGlossary: (term: string) => void;
-}> = ({ palace, settings, targetYear, targetMonth, onOpenGlossary }) => {
+}> = ({ palace, settings, targetYear, targetMonth, targetDay, onOpenGlossary }) => {
   return (
     <div className="space-y-4">
       {/* Header */}
@@ -258,8 +284,14 @@ const TimelineView: React.FC<{
         </div>
       </div>
 
-      {/* 4-Layer Chronological Cards */}
+      {/* 5-Layer Chronological Cards */}
       <div className="space-y-2.5">
+        <LayerCard
+          badge="유일 · 오늘 일진"
+          badgeColor="bg-[#246A56] text-white"
+          title={`${targetYear}년 ${targetMonth}월 ${targetDay}일 — 유일 ${palace.dailyName} 작용`}
+          bullets={palace.layerSummary.daily}
+        />
         <LayerCard
           badge="유월 · 이달의 일"
           badgeColor="bg-[#B83A2D] text-white"

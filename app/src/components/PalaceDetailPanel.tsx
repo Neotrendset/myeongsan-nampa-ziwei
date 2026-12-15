@@ -409,12 +409,20 @@ const LayerCard: React.FC<{
   </div>
 );
 
-const getMonthlyLuckGrade = (score: number): { symbol: string; hanja: string; badgeClass: string } => {
+const MUTAGEN_PLAIN_SHORT: Record<string, string> = {
+  록: '좋은 기회·수입 증가·순조로운 풀림',
+  권: '주도권·책임감·강한 추진력',
+  과: '인정·명예·문서/귀인 도움',
+  기: '신경 쓰임·지연·변수 주의',
+};
+
+const getMonthlyLuckGrade = (score: number): { symbol: string; hanja: string; badgeClass: string; advice: string } => {
   if (score >= 4) {
     return {
       symbol: '◎',
       hanja: '大吉',
       badgeClass: 'border-[#246A56]/40 bg-[#246A56]/10 text-[#246A56]',
+      advice: '길한 기운이 강하게 열려 있어 적극적인 실행과 성과를 기대하기 좋은 달입니다.',
     };
   }
   if (score >= 1) {
@@ -422,6 +430,7 @@ const getMonthlyLuckGrade = (score: number): { symbol: string; hanja: string; ba
       symbol: '○',
       hanja: '吉',
       badgeClass: 'border-[#2B4570]/40 bg-[#2B4570]/10 text-[#2B4570]',
+      advice: '전반적으로 순조롭고 우호적인 흐름이니 계획대로 차분히 추진하기 좋습니다.',
     };
   }
   if (score >= -1) {
@@ -429,12 +438,14 @@ const getMonthlyLuckGrade = (score: number): { symbol: string; hanja: string; ba
       symbol: '△',
       hanja: '平',
       badgeClass: 'border-[#A66E1E]/40 bg-[#A66E1E]/10 text-[#A66E1E]',
+      advice: '큰 기복 없이 무난한 상태이므로 무리하기보다 기본을 다지는 것이 좋습니다.',
     };
   }
   return {
     symbol: 'X',
     hanja: '凶',
     badgeClass: 'border-[#B83A2D]/40 bg-[#B83A2D]/10 text-[#B83A2D]',
+    advice: '살성·화기 등 변수가 겹치기 쉬우니 성급한 결정이나 감정적 충돌을 피하세요.',
   };
 };
 
@@ -513,27 +524,48 @@ const MonthlySummaryView: React.FC<{
                 </div>
               </div>
 
-              <div className="mt-1.5 text-xs text-[#5A606D] space-y-0.5">
+              <div className="mt-2 text-xs text-[#5A606D] space-y-1.5 border-t border-[#E2DDD2]/60 pt-2">
+                <div className="text-[#1A1D24] leading-relaxed">
+                  • {p.layerSummary.monthly[0]}
+                </div>
+                <div className="text-[11px]">
+                  • 주요 성요:{' '}
+                  <span className="font-medium text-[#1A1D24]">
+                    {p.stars.filter((s) => s.type === 'major').length > 0
+                      ? p.stars
+                          .filter((s) => s.type === 'major')
+                          .map((s) => `${s.name}${s.brightness ? `(${s.brightness})` : ''}`)
+                          .join(' · ')
+                      : p.borrowedMajorStars.length > 0
+                        ? `공궁(차성: ${p.borrowedMajorStars.map((b) => b.name).join('·')})`
+                        : '공궁'}
+                  </span>
+                  <span className="ml-2 text-[#2B4570] font-medium tabular-nums">
+                    (삼방사정 {p.sanFangScore >= 0 ? `+${p.sanFangScore}` : p.sanFangScore}점)
+                  </span>
+                </div>
                 {monthlyCross && (
                   <div className="text-[#1A1D24] font-medium">
                     • 73궁 핵심: {monthlyCross.source} → {monthlyCross.meaning}
                   </div>
                 )}
                 {monthlyMutagens.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 mt-1">
+                  <div className="space-y-1 pt-0.5">
                     {monthlyMutagens.map((m, i) => (
-                      <span
-                        key={i}
-                        className="rounded border border-[#B83A2D]/40 bg-[#B83A2D]/5 px-1.5 py-0.5 text-[10px] font-semibold text-[#B83A2D]"
-                      >
-                        {m.scope} {m.mutagen}화 ({m.star})
-                      </span>
+                      <div key={i} className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="rounded border border-[#B83A2D]/40 bg-[#B83A2D]/5 px-1.5 py-0.2 font-semibold text-[#B83A2D]">
+                          {m.scope} {m.mutagen}화 ({m.star})
+                        </span>
+                        <span className="text-[#5A606D]">
+                          → {MUTAGEN_PLAIN_SHORT[m.mutagen] ?? ''}
+                        </span>
+                      </div>
                     ))}
                   </div>
                 )}
-                {!monthlyCross && monthlyMutagens.length === 0 && (
-                  <div>• {p.layerSummary.monthly[0]}</div>
-                )}
+                <div className="rounded bg-[#F7F5F0]/80 px-2 py-1 text-[11px] text-[#1A1D24]">
+                  <strong>이달 조언:</strong> {grade.advice}
+                </div>
               </div>
             </button>
           );

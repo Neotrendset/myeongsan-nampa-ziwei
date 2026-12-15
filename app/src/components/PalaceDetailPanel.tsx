@@ -377,6 +377,35 @@ const LayerCard: React.FC<{
   </div>
 );
 
+const getMonthlyLuckGrade = (score: number): { symbol: string; hanja: string; badgeClass: string } => {
+  if (score >= 4) {
+    return {
+      symbol: '◎',
+      hanja: '大吉',
+      badgeClass: 'border-[#246A56]/40 bg-[#246A56]/10 text-[#246A56]',
+    };
+  }
+  if (score >= 1) {
+    return {
+      symbol: '○',
+      hanja: '吉',
+      badgeClass: 'border-[#2B4570]/40 bg-[#2B4570]/10 text-[#2B4570]',
+    };
+  }
+  if (score >= -1) {
+    return {
+      symbol: '△',
+      hanja: '平',
+      badgeClass: 'border-[#A66E1E]/40 bg-[#A66E1E]/10 text-[#A66E1E]',
+    };
+  }
+  return {
+    symbol: 'X',
+    hanja: '凶',
+    badgeClass: 'border-[#B83A2D]/40 bg-[#B83A2D]/10 text-[#B83A2D]',
+  };
+};
+
 const MonthlySummaryView: React.FC<{
   chart: ZiWeiChartResult;
   selectedIndex: number;
@@ -400,6 +429,12 @@ const MonthlySummaryView: React.FC<{
         <p className="text-xs text-[#5A606D] mt-0.5">
           유월·유년 사화 발동과 점수 변동이 큰 궁부터 정렬했습니다. 카드를 클릭하면 해당 궁의 상세 타임라인으로 이동합니다.
         </p>
+        <div className="mt-1.5 flex flex-wrap gap-2 text-[11px] text-[#5A606D]">
+          <span><strong className="text-[#246A56]">◎ 大吉</strong> (+4↑)</span>
+          <span><strong className="text-[#2B4570]">○ 吉</strong> (+1~+3)</span>
+          <span><strong className="text-[#A66E1E]">△ 平</strong> (-1~0)</span>
+          <span><strong className="text-[#B83A2D]">X 凶</strong> (-2↓)</span>
+        </div>
       </div>
 
       <div className="space-y-2">
@@ -407,6 +442,7 @@ const MonthlySummaryView: React.FC<{
           const isSelected = p.index === selectedIndex;
           const monthlyCross = p.palace73CrossMeanings.find((c) => c.source.includes('유월'));
           const monthlyMutagens = p.mutagenEvents.filter((m) => m.scope === '유월' || m.scope === '유년');
+          const grade = getMonthlyLuckGrade(p.monthlyScore);
           return (
             <button
               key={p.index}
@@ -418,8 +454,8 @@ const MonthlySummaryView: React.FC<{
                   : 'border-[#E2DDD2] hover:border-[#2B4570]/50'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span className="font-bold text-sm text-[#1A1D24]">{p.originName}</span>
                   <span className="text-[11px] text-[#5A606D]">({p.branch})</span>
                   <span className="rounded bg-[#B83A2D]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#B83A2D]">
@@ -429,13 +465,20 @@ const MonthlySummaryView: React.FC<{
                     유년 {p.yearlyName}
                   </span>
                 </div>
-                <span
-                  className={`text-xs font-bold tabular-nums ${
-                    p.monthlyScore >= 0 ? 'text-[#246A56]' : 'text-[#B83A2D]'
-                  }`}
-                >
-                  {p.monthlyScore >= 0 ? `+${p.monthlyScore}` : p.monthlyScore}점
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`rounded border px-1.5 py-0.5 text-[11px] font-bold ${grade.badgeClass}`}
+                  >
+                    {grade.symbol} {grade.hanja}
+                  </span>
+                  <span
+                    className={`text-xs font-bold tabular-nums ${
+                      p.monthlyScore >= 0 ? 'text-[#246A56]' : 'text-[#B83A2D]'
+                    }`}
+                  >
+                    {p.monthlyScore >= 0 ? `+${p.monthlyScore}` : p.monthlyScore}점
+                  </span>
+                </div>
               </div>
 
               <div className="mt-1.5 text-xs text-[#5A606D] space-y-0.5">

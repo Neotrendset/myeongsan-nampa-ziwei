@@ -1,0 +1,567 @@
+import { useEffect, useMemo, useState } from 'react';
+import { SlidersHorizontal, BookmarkPlus, Trash2, ChevronLeft, ChevronRight, ChevronDown, ChevronUp } from 'lucide-react';
+import { DEFAULT_DOSAPHONE_SETTINGS, DosaphoneSettings } from './data/nampaData';
+import { GlossaryEntry, findGlossaryEntry } from './data/glossaryData';
+import { ChartInput, computeZiWeiChart } from './engine/ziweiEngine';
+import { ActiveLayer, PalaceGrid } from './components/PalaceGrid';
+import { DetailTab, PalaceDetailPanel } from './components/PalaceDetailPanel';
+import { DosaphoneModal } from './components/DosaphoneModal';
+import { TermLink } from './components/GlossaryView';
+
+interface SavedProfile {
+  id: string;
+  label: string;
+  input: ChartInput;
+}
+
+const STORAGE_PROFILES_KEY = 'nampa_ziwei_profiles_v1';
+const STORAGE_SETTINGS_KEY = 'nampa_ziwei_settings_v1';
+
+const ELEMENT_COLOR: Record<string, string> = {
+  목: 'text-[#246A56] bg-[#246A56]/10 border-[#246A56]/30',
+  화: 'text-[#B83A2D] bg-[#B83A2D]/10 border-[#B83A2D]/30',
+  토: 'text-[#A66E1E] bg-[#A66E1E]/10 border-[#A66E1E]/30',
+  금: 'text-[#4B5563] bg-[#4B5563]/10 border-[#4B5563]/30',
+  수: 'text-[#2B4570] bg-[#2B4570]/10 border-[#2B4570]/30',
+};
+
+const INITIAL_INPUT: ChartInput = {
+  calendarType: 'solar',
+  year: 1990,
+  month: 5,
+  day: 15,
+  hour: 12,
+  minute: 0,
+  isLeapMonth: false,
+  gender: 'male',
+  targetYear: new Date().getFullYear(),
+  targetMonth: new Date().getMonth() + 1,
+  targetDay: 15,
+};
+
+export function App() {
+  const [input, setInput] = useState<ChartInput>(INITIAL_INPUT);
+  const [settings, setSettings] = useState<DosaphoneSettings>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_SETTINGS_KEY);
+      return raw ? { ...DEFAULT_DOSAPHONE_SETTINGS, ...JSON.parse(raw) } : DEFAULT_DOSAPHONE_SETTINGS;
+    } catch {
+      return DEFAULT_DOSAPHONE_SETTINGS;
+    }
+  });
+  const [savedProfiles, setSavedProfiles] = useState<SavedProfile[]>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_PROFILES_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [selectedIndex, setSelectedIndex] = useState<number>(0);
+  const [activeLayer, setActiveLayer] = useState<ActiveLayer>('all');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [mobileInputOpen, setMobileInputOpen] = useState(false);
+  const [detailTab, setDetailTab] = useState<DetailTab>('timeline');
+  const [previousTab, setPreviousTab] = useState<DetailTab | null>(null);
+  const [focusedTerm, setFocusedTerm] = useState<GlossaryEntry | null>(null);
+
+  const handleOpenGlossary = (term: string) => {
+    const entry = findGlossaryEntry(term);
+    if (detailTab !== 'glossary') {
+      setPreviousTab(detailTab);
+    }
+    setFocusedTerm(entry ?? null);
+    setDetailTab('glossary');
+  };
+
+  const handleChangeTab = (tab: DetailTab) => {
+    if (tab !== 'glossary') {
+      setPreviousTab(null);
+    }
+    setDetailTab(tab);
+  };
+
+  const handleGoBackFromGlossary = () => {
+    const target = previousTab && previousTab !== 'glossary' ? previousTab : 'timeline';
+    setDetailTab(target);
+    setPreviousTab(null);
+  };
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      // ignore storage errors
+    }
+  }, [settings]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_PROFILES_KEY, JSON.stringify(savedProfiles));
+    } catch {
+      // ignore storage errors
+    }
+  }, [savedProfiles]);
+
+  const { chart, error } = useMemo(() => {
+    try {
+      const result = computeZiWeiChart(input, settings);
+      return { chart: result, error: null };
+    } catch (err) {
+      return {
+        chart: null,
+        error: err instanceof Error ? err.message : '입력하신 날짜·시간으로 명반을 계산할 수 없습니다.',
+      };
+    }
+  }, [input, settings]);
+
+  // Select 명궁 automatically when chart first loads or mingPalaceIndex shifts
+  useEffect(() => {
+    if (chart) {
+      setSelectedIndex(chart.mingPalaceIndex);
+    }
+  }, [chart?.mingPalaceIndex]);
+
+  const shiftTargetMonth = (delta: number) => {
+    let m = input.targetMonth + delta;
+    let y = input.targetYear;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    } else if (m < 1) {
+      m = 12;
+      y -= 1;
+    }
+    setInput((prev) => ({ ...prev, targetYear: y, targetMonth: m }));
+  };
+
+  const handleSaveProfile = () => {
+    const name = window.prompt('저장할 명반 이름을 입력하세요', `${input.year}.${input.month}.${input.day} (${input.gender === 'male' ? '남' : '여'})`);
+    if (!name) return;
+    const item: SavedProfile = {
+      id: `${Date.now()}`,
+      label: name.trim(),
+      input: { ...input },
+    };
+    setSavedProfiles((prev) => [item, ...prev]);
+  };
+
+  const handleCastNowForDivination = () => {
+    const now = new Date();
+    setInput((prev) => ({
+      ...prev,
+      calendarType: 'solar',
+      year: now.getFullYear(),
+      month: now.getMonth() + 1,
+      day: now.getDate(),
+      hour: now.getHours(),
+      minute: now.getMinutes(),
+      isLeapMonth: false,
+      targetYear: now.getFullYear(),
+      targetMonth: now.getMonth() + 1,
+      targetDay: now.getDate(),
+    }));
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F7F5F0] text-[#1A1D24]">
+      {/* Top Header & Input Bar */}
+      <header className="border-b border-[#E2DDD2] bg-white">
+        <div className="mx-auto max-w-[1440px] px-4 py-3.5 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <img
+                src="/logo.png"
+                alt="명산 남파자미 컨설팅 로고"
+                className="h-9 w-auto object-contain"
+              />
+              <div>
+                <h1 className="font-serif-kr text-xl font-bold tracking-tight text-[#1A1D24]">
+                  명산 남파자미 컨설팅
+                </h1>
+                <p className="text-xs text-[#5A606D]">
+                  사주명반 자동 변환 · 자미두수설정 · 원국/대운/유년/유월 73궁 정리
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {savedProfiles.length > 0 && (
+                <div className="flex items-center gap-1">
+                  <select
+                    aria-label="저장된 명반 불러오기"
+                    defaultValue=""
+                    onChange={(e) => {
+                      const found = savedProfiles.find((p) => p.id === e.target.value);
+                      if (found) setInput(found.input);
+                      e.target.value = '';
+                    }}
+                    className="rounded-lg border border-[#E2DDD2] bg-white px-2.5 py-1.5 text-xs text-[#1A1D24]"
+                  >
+                    <option value="" disabled>
+                      저장된 명반 ({savedProfiles.length})
+                    </option>
+                    {savedProfiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    title="저장된 명반 전체 삭제"
+                    onClick={() => {
+                      if (window.confirm('저장된 명반을 모두 삭제할까요?')) setSavedProfiles([]);
+                    }}
+                    className="rounded-lg border border-[#E2DDD2] p-1.5 text-[#5A606D] hover:bg-[#F7F5F0]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={handleSaveProfile}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2DDD2] bg-white px-3 py-1.5 text-xs font-medium text-[#1A1D24] hover:bg-[#F7F5F0]"
+              >
+                <BookmarkPlus className="h-3.5 w-3.5 text-[#2B4570]" />
+                명반 저장
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#2B4570]/30 bg-[#2B4570]/5 px-3 py-1.5 text-xs font-semibold text-[#2B4570] hover:bg-[#2B4570]/10"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                설정
+              </button>
+            </div>
+          </div>
+
+          {/* Mobile Compact Summary Bar */}
+          <div className="mt-3 flex sm:hidden items-center justify-between gap-2 rounded-xl border border-[#E2DDD2] bg-[#F7F5F0]/70 px-3 py-2">
+            <button
+              type="button"
+              onClick={() => setMobileInputOpen((v) => !v)}
+              className="flex items-center gap-1.5 text-left text-xs font-semibold text-[#1A1D24]"
+            >
+              <span className="tabular-nums">
+                {input.year}.{String(input.month).padStart(2, '0')}.{String(input.day).padStart(2, '0')}{' '}
+                {String(input.hour).padStart(2, '0')}:{String(input.minute).padStart(2, '0')}
+              </span>
+              <span className="text-[11px] font-normal text-[#5A606D]">
+                ({input.calendarType === 'solar' ? '양' : '음'}·{input.gender === 'male' ? '남' : '여'})
+              </span>
+              {mobileInputOpen ? <ChevronUp className="h-3.5 w-3.5 text-[#2B4570]" /> : <ChevronDown className="h-3.5 w-3.5 text-[#2B4570]" />}
+            </button>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => shiftTargetMonth(-1)}
+                className="rounded-md border border-[#E2DDD2] bg-white p-1 text-[#5A606D]"
+                aria-label="이전 달"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+              <span className="px-1 text-xs font-bold text-[#B83A2D] tabular-nums">
+                {input.targetYear}.{String(input.targetMonth).padStart(2, '0')}
+              </span>
+              <button
+                type="button"
+                onClick={() => shiftTargetMonth(1)}
+                className="rounded-md border border-[#E2DDD2] bg-white p-1 text-[#5A606D]"
+                aria-label="다음 달"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Input Controls */}
+          <div
+            className={`mt-2.5 sm:mt-3.5 ${
+              mobileInputOpen ? 'flex' : 'hidden sm:flex'
+            } flex-wrap items-end gap-2.5 rounded-xl border border-[#E2DDD2] bg-[#F7F5F0]/60 p-3`}
+          >
+            {/* Calendar Type */}
+            <div>
+              <label className="block text-[11px] font-medium text-[#5A606D] mb-1">달력</label>
+              <div className="flex rounded-lg border border-[#E2DDD2] bg-white p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setInput((p) => ({ ...p, calendarType: 'solar', isLeapMonth: false }))}
+                  className={`rounded-md px-2.5 py-1 font-medium ${
+                    input.calendarType === 'solar' ? 'bg-[#2B4570] text-white' : 'text-[#5A606D]'
+                  }`}
+                >
+                  양력
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInput((p) => ({ ...p, calendarType: 'lunar' }))}
+                  className={`rounded-md px-2.5 py-1 font-medium ${
+                    input.calendarType === 'lunar' ? 'bg-[#2B4570] text-white' : 'text-[#5A606D]'
+                  }`}
+                >
+                  음력
+                </button>
+              </div>
+            </div>
+
+            {/* Leap Month checkbox when lunar */}
+            {input.calendarType === 'lunar' && (
+              <label className="flex items-center gap-1.5 pb-1.5 text-xs font-medium text-[#1A1D24] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={input.isLeapMonth}
+                  onChange={(e) => setInput((p) => ({ ...p, isLeapMonth: e.target.checked }))}
+                  className="rounded border-[#E2DDD2]"
+                />
+                윤달
+              </label>
+            )}
+
+            {/* Year / Month / Day */}
+            <div className="flex items-end gap-1.5">
+              <div>
+                <label className="block text-[11px] font-medium text-[#5A606D] mb-1">생년</label>
+                <input
+                  type="number"
+                  min={1900}
+                  max={2100}
+                  value={input.year}
+                  onChange={(e) => setInput((p) => ({ ...p, year: Number(e.target.value) || 1990 }))}
+                  className="w-20 rounded-lg border border-[#E2DDD2] bg-white px-2.5 py-1.5 text-xs tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-[#5A606D] mb-1">월</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={12}
+                  value={input.month}
+                  onChange={(e) => setInput((p) => ({ ...p, month: Math.min(12, Math.max(1, Number(e.target.value) || 1)) }))}
+                  className="w-14 rounded-lg border border-[#E2DDD2] bg-white px-2 py-1.5 text-xs tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-[#5A606D] mb-1">일</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={31}
+                  value={input.day}
+                  onChange={(e) => setInput((p) => ({ ...p, day: Math.min(31, Math.max(1, Number(e.target.value) || 1)) }))}
+                  className="w-14 rounded-lg border border-[#E2DDD2] bg-white px-2 py-1.5 text-xs tabular-nums"
+                />
+              </div>
+            </div>
+
+            {/* Hour & Minute */}
+            <div className="flex items-end gap-1.5">
+              <div>
+                <label className="block text-[11px] font-medium text-[#5A606D] mb-1">시 (0~23)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={23}
+                  value={input.hour}
+                  onChange={(e) => setInput((p) => ({ ...p, hour: Math.min(23, Math.max(0, Number(e.target.value) || 0)) }))}
+                  className="w-16 rounded-lg border border-[#E2DDD2] bg-white px-2 py-1.5 text-xs tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-[#5A606D] mb-1">분</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={59}
+                  value={input.minute}
+                  onChange={(e) => setInput((p) => ({ ...p, minute: Math.min(59, Math.max(0, Number(e.target.value) || 0)) }))}
+                  className="w-14 rounded-lg border border-[#E2DDD2] bg-white px-2 py-1.5 text-xs tabular-nums"
+                />
+              </div>
+            </div>
+
+            {/* Gender */}
+            <div>
+              <label className="block text-[11px] font-medium text-[#5A606D] mb-1">성별</label>
+              <div className="flex rounded-lg border border-[#E2DDD2] bg-white p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setInput((p) => ({ ...p, gender: 'male' }))}
+                  className={`rounded-md px-2.5 py-1 font-medium ${
+                    input.gender === 'male' ? 'bg-[#2B4570] text-white' : 'text-[#5A606D]'
+                  }`}
+                >
+                  남
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInput((p) => ({ ...p, gender: 'female' }))}
+                  className={`rounded-md px-2.5 py-1 font-medium ${
+                    input.gender === 'female' ? 'bg-[#2B4570] text-white' : 'text-[#5A606D]'
+                  }`}
+                >
+                  여
+                </button>
+              </div>
+            </div>
+
+            {/* Divider */}
+            <div className="hidden sm:block h-8 w-px bg-[#E2DDD2] mx-1" />
+
+            {/* Target Year / Month */}
+            <div className="flex items-end gap-1.5">
+              <div>
+                <label className="block text-[11px] font-medium text-[#B83A2D] mb-1">운세 조회 연·월</label>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => shiftTargetMonth(-1)}
+                    className="rounded-lg border border-[#E2DDD2] bg-white p-1.5 text-[#5A606D] hover:bg-[#F7F5F0]"
+                    title="이전 달"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </button>
+                  <input
+                    type="number"
+                    min={1900}
+                    max={2100}
+                    value={input.targetYear}
+                    onChange={(e) => setInput((p) => ({ ...p, targetYear: Number(e.target.value) || 2026 }))}
+                    className="w-20 rounded-lg border border-[#E2DDD2] bg-white px-2 py-1.5 text-xs tabular-nums"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    max={12}
+                    value={input.targetMonth}
+                    onChange={(e) =>
+                      setInput((p) => ({ ...p, targetMonth: Math.min(12, Math.max(1, Number(e.target.value) || 1)) }))
+                    }
+                    className="w-14 rounded-lg border border-[#E2DDD2] bg-white px-2 py-1.5 text-xs tabular-nums"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => shiftTargetMonth(1)}
+                    className="rounded-lg border border-[#E2DDD2] bg-white p-1.5 text-[#5A606D] hover:bg-[#F7F5F0]"
+                    title="다음 달"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="mx-auto max-w-[1440px] px-4 py-4 sm:px-6 space-y-4">
+        {error && (
+          <div className="rounded-xl border border-[#B83A2D]/40 bg-[#B83A2D]/10 px-4 py-3 text-sm font-medium text-[#B83A2D]">
+            {error}
+          </div>
+        )}
+
+        {chart && (
+          <>
+            {/* Saju Strip */}
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2DDD2] bg-white px-4 py-2.5 shadow-sm">
+              <div className="flex flex-wrap items-center gap-3">
+                <TermLink
+                  term="사주명반"
+                  onOpenGlossary={handleOpenGlossary}
+                  className="font-serif-kr text-sm font-bold text-[#1A1D24]"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  {chart.saju.map((p) => (
+                    <div
+                      key={p.label}
+                      className="flex items-center gap-1.5 rounded-lg border border-[#E2DDD2] bg-[#F7F5F0]/60 px-2.5 py-1 text-xs"
+                    >
+                      <span className="text-[11px] text-[#5A606D]">{p.label}</span>
+                      <span
+                        className={`rounded border px-1 font-bold ${ELEMENT_COLOR[p.stemElement] || ''}`}
+                      >
+                        {p.stem}
+                      </span>
+                      <span
+                        className={`rounded border px-1 font-bold ${ELEMENT_COLOR[p.branchElement] || ''}`}
+                      >
+                        {p.branch}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="text-xs text-[#5A606D]">
+                <TermLink term="유월" onOpenGlossary={handleOpenGlossary} /> 기준:{' '}
+                <span className="font-semibold text-[#1A1D24]">
+                  {settings.monthlyMethod === 'dujun' ? (
+                    <>
+                      <TermLink term="두군" label="두군(斗君)" onOpenGlossary={handleOpenGlossary} /> 표준
+                    </>
+                  ) : (
+                    '유년 명궁 음력월 순행'
+                  )}
+                </span>
+              </div>
+            </section>
+
+            {/* 2-Column Workspace */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              <div className="lg:col-span-6">
+                <PalaceGrid
+                  chart={chart}
+                  selectedIndex={selectedIndex}
+                  onSelectPalace={setSelectedIndex}
+                  activeLayer={activeLayer}
+                  onChangeLayer={setActiveLayer}
+                  settings={settings}
+                  targetYear={input.targetYear}
+                  targetMonth={input.targetMonth}
+                  onOpenGlossary={handleOpenGlossary}
+                />
+              </div>
+
+              <div className="lg:col-span-6">
+                <PalaceDetailPanel
+                  chart={chart}
+                  selectedIndex={selectedIndex}
+                  onSelectPalace={setSelectedIndex}
+                  settings={settings}
+                  targetYear={input.targetYear}
+                  targetMonth={input.targetMonth}
+                  onCastNowForDivination={handleCastNowForDivination}
+                  activeTab={detailTab}
+                  onChangeTab={handleChangeTab}
+                  previousTab={previousTab}
+                  focusedTerm={focusedTerm}
+                  onOpenGlossary={handleOpenGlossary}
+                  onGoBackFromGlossary={handleGoBackFromGlossary}
+                  onClearGlossaryFocus={() => setFocusedTerm(null)}
+                />
+              </div>
+            </div>
+          </>
+        )}
+      </main>
+
+      <DosaphoneModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        settings={settings}
+        onChange={setSettings}
+      />
+    </div>
+  );
+}
+
+export default App;

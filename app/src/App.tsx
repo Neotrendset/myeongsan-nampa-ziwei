@@ -268,7 +268,7 @@ export function App() {
                 <ChevronLeft className="h-3.5 w-3.5" />
               </button>
               <span className="px-1 text-xs font-bold text-[#B83A2D] tabular-nums">
-                {input.targetYear}.{String(input.targetMonth).padStart(2, '0')}
+                {input.targetYear}.{String(input.targetMonth).padStart(2, '0')}.{String(input.targetDay).padStart(2, '0')}
               </span>
               <button
                 type="button"
@@ -538,6 +538,7 @@ export function App() {
                   settings={settings}
                   targetYear={input.targetYear}
                   targetMonth={input.targetMonth}
+                  targetDay={input.targetDay}
                   onOpenGlossary={handleOpenGlossary}
                 />
               </div>

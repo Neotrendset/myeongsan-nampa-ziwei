@@ -3,7 +3,7 @@ import { DosaphoneSettings, formatBrightness } from '../data/nampaData';
 import { PalaceAnalysis, ZiWeiChartResult, getSanFangSiZheng } from '../engine/ziweiEngine';
 import { TermLink } from './GlossaryView';
 
-export type ActiveLayer = 'all' | 'origin' | 'decadal' | 'yearly' | 'monthly';
+export type ActiveLayer = 'all' | 'origin' | 'decadal' | 'yearly' | 'monthly' | 'daily';
 
 interface PalaceGridProps {
   chart: ZiWeiChartResult;
@@ -14,6 +14,7 @@ interface PalaceGridProps {
   settings: DosaphoneSettings;
   targetYear: number;
   targetMonth: number;
+  targetDay: number;
   onOpenGlossary: (term: string) => void;
 }
 
@@ -49,6 +50,7 @@ export const PalaceGrid: React.FC<PalaceGridProps> = ({
   settings,
   targetYear,
   targetMonth,
+  targetDay,
   onOpenGlossary,
 }) => {
   const sanfang = getSanFangSiZheng(selectedIndex);
@@ -60,7 +62,7 @@ export const PalaceGrid: React.FC<PalaceGridProps> = ({
       <div className="sm:hidden rounded-xl border border-[#E2DDD2] bg-white p-3 shadow-sm space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <span className="font-serif-kr text-sm font-bold text-[#1A1D24]">
-            자미두수 명반 ({targetYear}.{String(targetMonth).padStart(2, '0')})
+            자미두수 명반 ({targetYear}.{String(targetMonth).padStart(2, '0')}.{String(targetDay).padStart(2, '0')})
           </span>
           <span className="rounded bg-[#2B4570]/10 px-2 py-0.5 text-[11px] font-semibold text-[#2B4570]">
             {chart.fiveElementsClass} · {chart.yinYangGender}
@@ -79,6 +81,7 @@ export const PalaceGrid: React.FC<PalaceGridProps> = ({
               { id: 'decadal', label: '대한' },
               { id: 'yearly', label: '유년' },
               { id: 'monthly', label: '유월' },
+              { id: 'daily', label: '유일' },
             ] as { id: ActiveLayer; label: string }[]
           ).map((item) => (
             <button
@@ -185,14 +188,16 @@ export const PalaceGrid: React.FC<PalaceGridProps> = ({
 
             <div className="mt-3 rounded-md border border-[#E2DDD2] bg-white px-2.5 py-2 text-[11px] text-[#5A606D]">
               <div className="font-semibold text-[#1A1D24] mb-1">
-                조회 시점: {targetYear}년 {targetMonth}월
+                조회 일시: {targetYear}년 {targetMonth}월 {targetDay}일
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 <span>대한 {chart.decadalInfo.stem}{chart.decadalInfo.branch}</span>
                 <span>·</span>
                 <span>유년 {chart.yearlyInfo.stem}{chart.yearlyInfo.branch}</span>
                 <span>·</span>
                 <span>유월 {chart.monthlyInfo.stem}{chart.monthlyInfo.branch}</span>
+                <span>·</span>
+                <span>유일 {chart.dailyInfo.stem}{chart.dailyInfo.branch}</span>
               </div>
             </div>
           </div>
@@ -227,6 +232,7 @@ export const PalaceGrid: React.FC<PalaceGridProps> = ({
                   { id: 'decadal', label: '대한' },
                   { id: 'yearly', label: '유년' },
                   { id: 'monthly', label: '유월' },
+                  { id: 'daily', label: '유일' },
                 ] as { id: ActiveLayer; label: string }[]
               ).map((item) => (
                 <button
@@ -315,6 +321,11 @@ const PalaceCell: React.FC<PalaceCellProps> = ({
                     {st.originMutagen}
                   </span>
                 )}
+                {(activeLayer === 'all' || activeLayer === 'daily') && st.dailyMutagen && (
+                  <span className="rounded border border-[#246A56] px-0.5 text-[9px] font-bold text-[#246A56]">
+                    일{st.dailyMutagen}
+                  </span>
+                )}
                 {(activeLayer === 'all' || activeLayer === 'monthly') && st.monthlyMutagen && (
                   <span className="rounded border border-[#B83A2D] px-0.5 text-[9px] font-bold text-[#B83A2D]">
                     월{st.monthlyMutagen}
@@ -375,6 +386,11 @@ const PalaceCell: React.FC<PalaceCellProps> = ({
       {/* Bottom: Palace Names (원국 / 대한 / 유년 / 유월) & Stem/Branch */}
       <div className="mt-1.5 w-full border-t border-[#E2DDD2]/70 pt-1">
         <div className="flex flex-wrap items-center gap-1 text-[10px]">
+          {(activeLayer === 'all' || activeLayer === 'daily') && (
+            <span className="rounded bg-[#246A56]/10 px-1 py-0.2 font-semibold text-[#246A56]">
+              일·{palace.dailyName.replace('궁', '')}
+            </span>
+          )}
           {(activeLayer === 'all' || activeLayer === 'monthly') && (
             <span className="rounded bg-[#B83A2D]/10 px-1 py-0.2 font-semibold text-[#B83A2D]">
               월·{palace.monthlyName.replace('궁', '')}

@@ -1,6 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { X, Printer, Download } from 'lucide-react';
+import { PalaceName } from '../data/nampaData';
 import { ZiWeiChartResult } from '../engine/ziweiEngine';
+
+const ALL_PALACE_NAMES: PalaceName[] = [
+  '명궁', '형제궁', '부처궁', '자녀궁', '재백궁', '질액궁',
+  '천이궁', '노복궁', '관록궁', '전택궁', '복덕궁', '부모궁',
+];
+const CORE_4_PALACES: PalaceName[] = ['명궁', '재백궁', '관록궁', '부처궁'];
 
 interface ReportModalProps {
   open: boolean;
@@ -30,10 +37,18 @@ export const ReportModal: React.FC<ReportModalProps> = ({
   clientName,
   clientMemo,
 }) => {
+  const [selectedPalaces, setSelectedPalaces] = useState<PalaceName[]>(CORE_4_PALACES);
+
   if (!open) return null;
 
-  const keyPalaceNames = ['명궁', '재백궁', '관록궁', '부처궁'];
-  const keyPalaces = keyPalaceNames
+  const togglePalace = (name: PalaceName) => {
+    setSelectedPalaces((prev) =>
+      prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]
+    );
+  };
+
+  const keyPalaces = ALL_PALACE_NAMES
+    .filter((name) => selectedPalaces.includes(name))
     .map((name) => chart.palaces.find((p) => p.originName === name))
     .filter((p): p is NonNullable<typeof p> => Boolean(p));
 
@@ -185,22 +200,68 @@ export const ReportModal: React.FC<ReportModalProps> = ({
             </div>
           </div>
 
-          {/* Key 4 Palaces Deep Dive */}
-          <div className="space-y-3">
-            <h3 className="font-serif-kr text-sm font-bold">핵심 4궁 상세 (원국 · 대운 · 유년 · 유월 · 유일)</h3>
-            {keyPalaces.map((p) => (
-              <div key={p.index} className="rounded-lg border border-[#E2DDD2] p-3 space-y-1">
-                <div className="font-bold text-sm text-[#2B4570]">
-                  {p.originName} ({p.heavenlyStem}{p.branch})
-                </div>
-                <div>• <strong>원국:</strong> {p.layerSummary.origin[0]} / {p.layerSummary.origin[1]}</div>
-                <div>• <strong>대운:</strong> {p.layerSummary.decadal[0]}</div>
-                <div>• <strong>유년:</strong> {p.layerSummary.yearly[0]}</div>
-                <div>• <strong>유월:</strong> {p.layerSummary.monthly[0]}</div>
-                <div>• <strong>유일:</strong> {p.layerSummary.daily[0]}</div>
+          {/* Palace Selector for Detailed Output (hidden on print) */}
+          <div className="rounded-lg border border-[#E2DDD2] bg-[#F7F5F0]/60 p-3 space-y-2 print:hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-[#1A1D24]">상세 출력 궁 선택 ({selectedPalaces.length}궁)</span>
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedPalaces(CORE_4_PALACES)}
+                  className="rounded border border-[#E2DDD2] bg-white px-2 py-0.5 text-[11px] font-medium text-[#2B4570] hover:bg-[#F7F5F0]"
+                >
+                  핵심 4궁
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPalaces(ALL_PALACE_NAMES)}
+                  className="rounded border border-[#E2DDD2] bg-white px-2 py-0.5 text-[11px] font-medium text-[#246A56] hover:bg-[#F7F5F0]"
+                >
+                  전체 12궁
+                </button>
               </div>
-            ))}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {ALL_PALACE_NAMES.map((name) => {
+                const active = selectedPalaces.includes(name);
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => togglePalace(name)}
+                    className={`rounded px-2 py-1 text-[11px] font-medium border transition-colors ${
+                      active
+                        ? 'border-[#2B4570] bg-[#2B4570] text-white'
+                        : 'border-[#E2DDD2] bg-white text-[#5A606D]'
+                    }`}
+                  >
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
           </div>
+
+          {/* Key Palaces Deep Dive */}
+          {keyPalaces.length > 0 && (
+            <div className="space-y-3">
+              <h3 className="font-serif-kr text-sm font-bold">
+                선택 궁 상세 ({keyPalaces.length}궁 · 원국 · 대운 · 유년 · 유월 · 유일)
+              </h3>
+              {keyPalaces.map((p) => (
+                <div key={p.index} className="rounded-lg border border-[#E2DDD2] p-3 space-y-1">
+                  <div className="font-bold text-sm text-[#2B4570]">
+                    {p.originName} ({p.heavenlyStem}{p.branch})
+                  </div>
+                  <div>• <strong>원국:</strong> {p.layerSummary.origin[0]} / {p.layerSummary.origin[1]}</div>
+                  <div>• <strong>대운:</strong> {p.layerSummary.decadal[0]}</div>
+                  <div>• <strong>유년:</strong> {p.layerSummary.yearly[0]}</div>
+                  <div>• <strong>유월:</strong> {p.layerSummary.monthly[0]}</div>
+                  <div>• <strong>유일:</strong> {p.layerSummary.daily[0]}</div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -1,7 +1,23 @@
 import React, { useMemo, useState } from 'react';
-import { DosaphoneSettings, MUTAGEN_BY_STEM, PalaceName } from '../data/nampaData';
+import { BRANCHES, Branch, DosaphoneSettings, MUTAGEN_BY_STEM, PalaceName } from '../data/nampaData';
 import { ChartInput, ZiWeiChartResult, computeZiWeiChart } from '../engine/ziweiEngine';
 import { SavedProfile } from '../types/profile';
+
+const SIX_HARMONIES: Record<Branch, Branch> = {
+  자: '축', 축: '자', 인: '해', 해: '인', 묘: '술', 술: '묘',
+  진: '유', 유: '진', 사: '신', 신: '사', 오: '미', 미: '오',
+};
+
+function describeBranchRelation(b1: Branch, b2: Branch): string {
+  if (b1 === b2) return '동궁 (같은 지지 · 가치관/성향이 강하게 닮음)';
+  const i1 = BRANCHES.indexOf(b1);
+  const i2 = BRANCHES.indexOf(b2);
+  const diff = Math.abs(i1 - i2);
+  if (diff === 6) return '대궁·상충 (서로 반대 성향 · 강한 끌림과 부딪힘 공존)';
+  if (diff === 4 || diff === 8) return '삼합 (가치관과 목표 방향이 자연스럽게 조화)';
+  if (SIX_HARMONIES[b1] === b2) return '육합 (보이지 않는 인연과 정서적 결합력)';
+  return '일반 관계 (서로의 차이를 맞춰가는 관계)';
+}
 
 interface CompatibilityViewProps {
   chartA: ZiWeiChartResult;
@@ -113,6 +129,17 @@ export const CompatibilityView: React.FC<CompatibilityViewProps> = ({
               음력
             </button>
           </div>
+          {partnerInput.calendarType === 'lunar' && (
+            <label className="flex items-center gap-1 text-[11px] font-medium text-[#1A1D24] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={partnerInput.isLeapMonth}
+                onChange={(e) => setPartnerInput((p) => ({ ...p, isLeapMonth: e.target.checked }))}
+                className="rounded border-[#E2DDD2]"
+              />
+              윤달
+            </label>
+          )}
           <input
             type="number"
             value={partnerInput.year}
@@ -234,6 +261,29 @@ export const CompatibilityView: React.FC<CompatibilityViewProps> = ({
                 </tr>
               </tbody>
             </table>
+          </div>
+
+          {/* Branch Relationship Summary */}
+          <div className="rounded-lg border border-[#2B4570]/25 bg-[#2B4570]/[0.03] p-3 text-xs space-y-1">
+            <div className="font-bold text-[#2B4570]">명궁 · 부처궁 지지 관계 요약</div>
+            <div>
+              • 본인 명궁({chartA.palaces[chartA.mingPalaceIndex].branch}) ↔ 상대 명궁({chartB.palaces[chartB.mingPalaceIndex].branch}):{' '}
+              <strong>
+                {describeBranchRelation(
+                  chartA.palaces[chartA.mingPalaceIndex].branch,
+                  chartB.palaces[chartB.mingPalaceIndex].branch
+                )}
+              </strong>
+            </div>
+            <div>
+              • 본인 부처궁({chartA.palaces.find((p) => p.originName === '부처궁')?.branch}) ↔ 상대 명궁({chartB.palaces[chartB.mingPalaceIndex].branch}):{' '}
+              <strong>
+                {describeBranchRelation(
+                  chartA.palaces.find((p) => p.originName === '부처궁')!.branch,
+                  chartB.palaces[chartB.mingPalaceIndex].branch
+                )}
+              </strong>
+            </div>
           </div>
 
           {/* Cross Mutagens */}

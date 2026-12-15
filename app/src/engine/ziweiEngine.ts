@@ -118,6 +118,28 @@ const BRANCH_ELEMENT: Record<string, string> = {
 
 const MUTAGEN_LABELS = ['록', '권', '과', '기'] as const;
 
+const PALACE_PLAIN_ROLE: Record<PalaceName, string> = {
+  명궁: '나 자신·성격·전반적 운의 중심',
+  부모궁: '부모·윗사람·상사·문서/계약',
+  복덕궁: '마음의 여유·만족감·취미·정신적 안정',
+  전택궁: '집·부동산·가정·생활 기반 환경',
+  관록궁: '직장·커리어·일·사회적 성취',
+  노복궁: '동료·부하·지인·대인관계',
+  천이궁: '외부 활동·이동/이직·대외 이미지',
+  질액궁: '몸 컨디션·건강·피로도·돌발 변수',
+  재백궁: '돈·수입·현금 흐름·지출',
+  자녀궁: '자녀·아랫사람·창작/생산·연애 표현',
+  부처궁: '배우자·연애운·가까운 이성 관계',
+  형제궁: '형제·가까운 친구·동업자·실질적 도움',
+};
+
+const MUTAGEN_PLAIN_DESC: Record<string, string> = {
+  록: '좋은 기회·수입 증가·순조로운 풀림',
+  권: '주도권·책임감·강한 추진력',
+  과: '인정·명예·문서/시험·귀인의 도움',
+  기: '신경 쓰임·지연·마음의 집착이나 변수 주의',
+};
+
 export function hourToTimeIndex(hour: number): number {
   if (hour === 23) return 12; // 야자시
   if (hour === 0) return 0; // 조자시
@@ -411,53 +433,80 @@ export function computeZiWeiChart(input: ChartInput, settings: DosaphoneSettings
         return `${s.name}${bText}: ${info.meaning}`;
       });
 
+    const originRole = PALACE_PLAIN_ROLE[originName];
+    const decadalRole = PALACE_PLAIN_ROLE[decadalName];
+    const yearlyRole = PALACE_PLAIN_ROLE[yearlyName];
+    const monthlyRole = PALACE_PLAIN_ROLE[monthlyName];
+    const dailyRole = PALACE_PLAIN_ROLE[dailyName];
+
+    const originTone =
+      originScore >= 3
+        ? '타고난 기반이 든든하고 긍정적인 힘이 강한 편입니다.'
+        : originScore >= 0
+          ? '무난하고 안정적인 기반 위에 상황에 따라 힘이 발휘됩니다.'
+          : '예민하거나 부침이 있을 수 있어 보완과 관리가 필요한 자리입니다.';
+
     const originSummary: string[] = [
-      `원국 ${originName}${p.isBodyPalace ? ` (${BODY_PALACE_MEANING})` : ''} — 남파 기본 점수 ${originScore >= 0 ? `+${originScore}` : originScore}점`,
-      ...(majorDesc.length > 0 ? majorDesc : ['주성이 없는 공궁(空宮)으로 대궁(천이/맞은편)의 영향을 크게 받습니다.']),
+      `원국 ${originName}(${originRole})${p.isBodyPalace ? ` · ${BODY_PALACE_MEANING}` : ''} — 기본 점수 ${originScore >= 0 ? `+${originScore}` : originScore}점. ${originTone}`,
+      ...(majorDesc.length > 0 ? majorDesc : ['주성이 없는 공궁(空宮)으로 맞은편 대궁의 주성 기운을 빌려와 함께 움직입니다.']),
       ...auxDesc.slice(0, 4),
     ];
 
     const decadalSummary: string[] = [
-      `이 궁은 현재 대한(${p.decadal.range[0]}~${p.decadal.range[1]}세 구간 기준)에서 '${decadalName}' 역할을 수행합니다.`,
+      `현재 대운(${decadalRange[0]}~${decadalRange[1]}세) 동안 내 '${originName}(${originRole})' 자리가 '${decadalName}(${decadalRole})' 무대로 쓰입니다.${
+        originName === decadalName ? ' 본래 자리와 대운이 겹쳐 이 영역의 체감이 특히 큽니다.' : ''
+      }`,
       ...enrichedStars
         .filter((s) => s.decadalMutagen)
-        .map((s) => `대한 ${s.decadalMutagen}화(${s.name}) 유입 — 10년 주기 핵심 변동 포인트`),
+        .map(
+          (s) =>
+            `대한 ${s.decadalMutagen}화(${s.name}) — 10년 흐름에서 '${MUTAGEN_PLAIN_DESC[s.decadalMutagen!] ?? ''}' 기운이 실립니다.`
+        ),
       ...flowStars
         .filter((f) => f.scope === 'decadal')
-        .map((f) => `대한 유성 ${f.name} 작용`),
+        .map((f) => `대한 유성 ${f.name}이(가) 10년 운의 보조 작용을 더합니다.`),
     ];
 
     const yearlySummary: string[] = [
-      `${input.targetYear}년 유년에서 '${yearlyName}'에 해당합니다.`,
+      `${input.targetYear}년 한 해 동안 '${originName}' 자리에 올해의 '${yearlyName}(${yearlyRole})' 운이 들어옵니다. 올해는 ${originRole}과(와) ${yearlyRole} 문제가 서로 연결되어 움직입니다.`,
       ...enrichedStars
         .filter((s) => s.yearlyMutagen)
-        .map((s) => `유년 ${s.yearlyMutagen}화(${s.name}) 유입 — 올해 중점 사건 발생`),
+        .map(
+          (s) =>
+            `유년 ${s.yearlyMutagen}화(${s.name}) — 올해 '${MUTAGEN_PLAIN_DESC[s.yearlyMutagen!] ?? ''}' 사건이 두드러집니다.`
+        ),
       ...flowStars
         .filter((f) => f.scope === 'yearly')
-        .map((f) => `유년 유성 ${f.name} 작용`),
+        .map((f) => `유년 유성 ${f.name}이(가) 올해 이 궁의 분위기를 자극합니다.`),
     ];
 
     const monthlySummary: string[] = [
-      `${input.targetYear}년 ${input.targetMonth}월(유월)의 '${monthlyName}'이 원국 '${originName}' 자리에 겹칩니다.`,
+      `${input.targetYear}년 ${input.targetMonth}월(이달)에는 '${originName}' 자리에 '${monthlyName}(${monthlyRole})' 흐름이 겹칩니다.`,
       ...palace73CrossMeanings
         .filter((c) => c.source.includes('유월') || c.source.includes(monthlyName))
-        .map((c) => `73궁 해석 [${c.source}]: ${c.meaning}`),
+        .map((c) => `이달의 핵심 키워드 [${c.source}]: '${c.meaning}' 쪽으로 체감이 큽니다.`),
       ...enrichedStars
         .filter((s) => s.monthlyMutagen)
-        .map((s) => `유월 ${s.monthlyMutagen}화(${s.name}) 발동 — 이달의 직접적 길흉 촉발`),
+        .map(
+          (s) =>
+            `유월 ${s.monthlyMutagen}화(${s.name}) — 이번 달 '${MUTAGEN_PLAIN_DESC[s.monthlyMutagen!] ?? ''}' 일이 직접적으로 나타납니다.`
+        ),
       ...flowStars
         .filter((f) => f.scope === 'monthly')
-        .map((f) => `이달 유성 ${f.name} 진입`),
+        .map((f) => `이달 유성 ${f.name}이(가) 들어와 월운의 세부 변화를 만듭니다.`),
     ];
 
     const dailySummary: string[] = [
-      `${input.targetYear}년 ${input.targetMonth}월 ${input.targetDay}일(유일)의 '${dailyName}'이 원국 '${originName}' 자리에 겹칩니다.`,
+      `${input.targetYear}년 ${input.targetMonth}월 ${input.targetDay}일(오늘)에는 '${dailyName}(${dailyRole})' 기운이 '${originName}' 자리를 스쳐 지나갑니다. 오늘은 ${dailyRole} 관련 작은 일이나 연락·기분 변화로 가볍게 체감되기 쉽습니다.`,
       ...enrichedStars
         .filter((s) => s.dailyMutagen)
-        .map((s) => `유일 ${s.dailyMutagen}화(${s.name}) 발동 — 오늘의 세부 사건 촉발`),
+        .map(
+          (s) =>
+            `유일 ${s.dailyMutagen}화(${s.name}) — 오늘 하루 '${MUTAGEN_PLAIN_DESC[s.dailyMutagen!] ?? ''}' 포인트가 반짝 작동합니다.`
+        ),
       ...flowStars
         .filter((f) => f.scope === 'daily')
-        .map((f) => `오늘 유성 ${f.name} 진입`),
+        .map((f) => `오늘 유성 ${f.name}이(가) 단기적인 일진 기운으로 들어옵니다.`),
     ];
 
     return {

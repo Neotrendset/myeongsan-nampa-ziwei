@@ -617,6 +617,12 @@ export function App() {
           clientMemo={activeProfile?.memo}
         />
       )}
+
+      <footer className="mx-auto max-w-[1440px] px-4 pb-6 pt-2 text-center text-[11px] text-[#5A606D] sm:px-6 print:hidden">
+        <div className="border-t border-[#E2DDD2] pt-3">
+          © 2026 명산 남파자미 컨설팅. All rights reserved. 본 웹앱 및 수록된 콘텐츠·디자인·코드는 저작권법의 보호를 받으며, 무단 불법 복제·재생산·개조 및 배포를 금합니다.
+        </div>
+      </footer>
     </div>
   );
 }

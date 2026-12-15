@@ -262,6 +262,10 @@ export const ReportModal: React.FC<ReportModalProps> = ({
               ))}
             </div>
           )}
+
+          <div className="border-t border-[#E2DDD2] pt-3 text-center text-[10px] text-[#5A606D]">
+            © 2026 명산 남파자미 컨설팅. All rights reserved. 본 자료 및 웹앱의 무단 불법 복제·재생산·개조 및 배포를 금합니다.
+          </div>
         </div>
       </div>
     </div>

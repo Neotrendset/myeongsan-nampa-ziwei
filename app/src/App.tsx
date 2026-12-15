@@ -45,6 +45,30 @@ const INITIAL_INPUT: ChartInput = {
   targetDay: 15,
 };
 
+const HOUR_BRANCH_LABEL: string[] = [
+  '조자시', '축시', '축시', '인시', '인시', '묘시', '묘시', '진시',
+  '진시', '사시', '사시', '오시', '오시', '미시', '미시', '신시',
+  '신시', '유시', '유시', '술시', '술시', '해시', '해시', '야자시',
+];
+
+const SHICHEN_PRESETS: { label: string; hour: number; minute: number }[] = [
+  { label: '조자시 (00:00~00:59)', hour: 0, minute: 30 },
+  { label: '축시 (01:00~02:59)', hour: 2, minute: 0 },
+  { label: '인시 (03:00~04:59)', hour: 4, minute: 0 },
+  { label: '묘시 (05:00~06:59)', hour: 6, minute: 0 },
+  { label: '진시 (07:00~08:59)', hour: 8, minute: 0 },
+  { label: '사시 (09:00~10:59)', hour: 10, minute: 0 },
+  { label: '오시 (11:00~12:59)', hour: 12, minute: 0 },
+  { label: '미시 (13:00~14:59)', hour: 14, minute: 0 },
+  { label: '신시 (15:00~16:59)', hour: 16, minute: 0 },
+  { label: '유시 (17:00~18:59)', hour: 18, minute: 0 },
+  { label: '술시 (19:00~20:59)', hour: 20, minute: 0 },
+  { label: '해시 (21:00~22:59)', hour: 22, minute: 0 },
+  { label: '야자시 (23:00~23:59)', hour: 23, minute: 30 },
+];
+
+const BIRTH_YEARS = Array.from({ length: 111 }, (_, i) => 1925 + i);
+
 export function App() {
   const [input, setInput] = useState<ChartInput>(INITIAL_INPUT);
   const [settings, setSettings] = useState<DosaphoneSettings>(() => {
@@ -71,6 +95,7 @@ export function App() {
   const [reportOpen, setReportOpen] = useState(false);
   const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
   const [mobileInputOpen, setMobileInputOpen] = useState(false);
+  const [quickBirthText, setQuickBirthText] = useState('');
   const [detailTab, setDetailTab] = useState<DetailTab>('timeline');
   const [previousTab, setPreviousTab] = useState<DetailTab | null>(null);
   const [focusedTerm, setFocusedTerm] = useState<GlossaryEntry | null>(null);
@@ -325,66 +350,148 @@ export function App() {
               </label>
             )}
 
-            {/* Year / Month / Day */}
-            <div className="flex items-end gap-1.5">
+            {/* Quick 8-digit birth input + Year / Month / Day Selects */}
+            <div className="flex flex-wrap items-end gap-1.5">
+              <div>
+                <label className="block text-[11px] font-medium text-[#5A606D] mb-1">
+                  빠른입력 <span className="text-[10px] opacity-75">(8자리)</span>
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={10}
+                  value={quickBirthText}
+                  placeholder="19900515"
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setQuickBirthText(raw);
+                    const digits = raw.replace(/\D/g, '');
+                    if (digits.length === 8) {
+                      const y = Number(digits.slice(0, 4));
+                      const m = Number(digits.slice(4, 6));
+                      const d = Number(digits.slice(6, 8));
+                      if (y >= 1900 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+                        setInput((p) => ({ ...p, year: y, month: m, day: d }));
+                      }
+                    }
+                  }}
+                  className="w-24 rounded-lg border border-[#E2DDD2] bg-white px-2.5 py-1.5 text-xs tabular-nums placeholder:text-[#5A606D]/50"
+                />
+              </div>
+
               <div>
                 <label className="block text-[11px] font-medium text-[#5A606D] mb-1">생년</label>
-                <input
-                  type="number"
-                  min={1900}
-                  max={2100}
+                <select
                   value={input.year}
-                  onChange={(e) => setInput((p) => ({ ...p, year: Number(e.target.value) || 1990 }))}
-                  className="w-20 rounded-lg border border-[#E2DDD2] bg-white px-2.5 py-1.5 text-xs tabular-nums"
-                />
+                  onChange={(e) => setInput((p) => ({ ...p, year: Number(e.target.value) }))}
+                  className="rounded-lg border border-[#E2DDD2] bg-white px-2 py-1.5 text-xs tabular-nums"
+                >
+                  {BIRTH_YEARS.map((y) => (
+                    <option key={y} value={y}>
+                      {y}년
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-[#5A606D] mb-1">월</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={12}
+                <select
                   value={input.month}
-                  onChange={(e) => setInput((p) => ({ ...p, month: Math.min(12, Math.max(1, Number(e.target.value) || 1)) }))}
-                  className="w-14 rounded-lg border border-[#E2DDD2] bg-white px-2 py-1.5 text-xs tabular-nums"
-                />
+                  onChange={(e) => setInput((p) => ({ ...p, month: Number(e.target.value) }))}
+                  className="rounded-lg border border-[#E2DDD2] bg-white px-2 py-1.5 text-xs tabular-nums"
+                >
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                    <option key={m} value={m}>
+                      {m}월
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-[#5A606D] mb-1">일</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={31}
+                <select
                   value={input.day}
-                  onChange={(e) => setInput((p) => ({ ...p, day: Math.min(31, Math.max(1, Number(e.target.value) || 1)) }))}
-                  className="w-14 rounded-lg border border-[#E2DDD2] bg-white px-2 py-1.5 text-xs tabular-nums"
-                />
+                  onChange={(e) => setInput((p) => ({ ...p, day: Number(e.target.value) }))}
+                  className="rounded-lg border border-[#E2DDD2] bg-white px-2 py-1.5 text-xs tabular-nums"
+                >
+                  {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                    <option key={d} value={d}>
+                      {d}일
+                    </option>
+                  ))}
+                </select>
               </div>
+
+              {input.calendarType === 'solar' && (
+                <div>
+                  <label className="block text-[11px] font-medium text-[#5A606D] mb-1">달력 선택</label>
+                  <input
+                    type="date"
+                    value={`${input.year}-${String(input.month).padStart(2, '0')}-${String(input.day).padStart(2, '0')}`}
+                    onChange={(e) => {
+                      const parts = e.target.value.split('-').map(Number);
+                      if (parts.length === 3 && parts[0] && parts[1] && parts[2]) {
+                        setInput((p) => ({ ...p, year: parts[0], month: parts[1], day: parts[2] }));
+                      }
+                    }}
+                    className="rounded-lg border border-[#E2DDD2] bg-white px-2 py-1 text-xs tabular-nums"
+                  />
+                </div>
+              )}
             </div>
 
-            {/* Hour & Minute */}
-            <div className="flex items-end gap-1.5">
+            {/* Hour, Minute & 12-Shichen Preset */}
+            <div className="flex flex-wrap items-end gap-1.5">
               <div>
-                <label className="block text-[11px] font-medium text-[#5A606D] mb-1">시 (0~23)</label>
-                <input
-                  type="number"
-                  min={0}
-                  max={23}
+                <label className="block text-[11px] font-medium text-[#5A606D] mb-1">시</label>
+                <select
                   value={input.hour}
-                  onChange={(e) => setInput((p) => ({ ...p, hour: Math.min(23, Math.max(0, Number(e.target.value) || 0)) }))}
-                  className="w-16 rounded-lg border border-[#E2DDD2] bg-white px-2 py-1.5 text-xs tabular-nums"
-                />
+                  onChange={(e) => setInput((p) => ({ ...p, hour: Number(e.target.value) }))}
+                  className="rounded-lg border border-[#E2DDD2] bg-white px-2 py-1.5 text-xs tabular-nums"
+                >
+                  {Array.from({ length: 24 }, (_, h) => (
+                    <option key={h} value={h}>
+                      {String(h).padStart(2, '0')}시 ({HOUR_BRANCH_LABEL[h]})
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-[#5A606D] mb-1">분</label>
-                <input
-                  type="number"
-                  min={0}
-                  max={59}
+                <select
                   value={input.minute}
-                  onChange={(e) => setInput((p) => ({ ...p, minute: Math.min(59, Math.max(0, Number(e.target.value) || 0)) }))}
-                  className="w-14 rounded-lg border border-[#E2DDD2] bg-white px-2 py-1.5 text-xs tabular-nums"
-                />
+                  onChange={(e) => setInput((p) => ({ ...p, minute: Number(e.target.value) }))}
+                  className="rounded-lg border border-[#E2DDD2] bg-white px-2 py-1.5 text-xs tabular-nums"
+                >
+                  {Array.from({ length: 60 }, (_, m) => (
+                    <option key={m} value={m}>
+                      {String(m).padStart(2, '0')}분
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-[#5A606D] mb-1">시진 빠른선택</label>
+                <select
+                  value=""
+                  onChange={(e) => {
+                    const idx = Number(e.target.value);
+                    const preset = SHICHEN_PRESETS[idx];
+                    if (preset) {
+                      setInput((p) => ({ ...p, hour: preset.hour, minute: preset.minute }));
+                    }
+                  }}
+                  className="rounded-lg border border-[#E2DDD2] bg-white px-2 py-1.5 text-xs text-[#2B4570]"
+                >
+                  <option value="" disabled>
+                    시진 선택...
+                  </option>
+                  {SHICHEN_PRESETS.map((sc, idx) => (
+                    <option key={sc.label} value={idx}>
+                      {sc.label}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
@@ -465,6 +572,22 @@ export function App() {
                     title="다음 달"
                   >
                     <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const now = new Date();
+                      setInput((p) => ({
+                        ...p,
+                        targetYear: now.getFullYear(),
+                        targetMonth: now.getMonth() + 1,
+                        targetDay: now.getDate(),
+                      }));
+                    }}
+                    className="rounded-lg border border-[#E2DDD2] bg-white px-2 py-1.5 text-[11px] font-medium text-[#2B4570] hover:bg-[#F7F5F0]"
+                    title="오늘 날짜로 이동"
+                  >
+                    오늘
                   </button>
                 </div>
               </div>
